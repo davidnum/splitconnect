@@ -377,3 +377,110 @@ final class SplitRouteFilterTests: XCTestCase {
         XCTAssertFalse(networks.contains { $0.address >> 24 == 127 })
     }
 }
+
+final class DomainBypassTests: XCTestCase {
+    func testParseSeparatesNetworksDomainsAndInvalid() {
+        let parsed = ExcludedRoutes.parse("104.16.0.0/13 ChatGPT.com. api.openai.com\nchatgpt.com bad_name -x.com 1.2.3.4 localhost")
+        XCTAssertEqual(parsed.networks, ["104.16.0.0/13", "1.2.3.4/32"])
+        XCTAssertEqual(parsed.domains, ["chatgpt.com", "api.openai.com"])
+        XCTAssertEqual(parsed.invalid, ["bad_name", "-x.com", "localhost"])
+    }
+
+    func testNormalizedDomainRules() {
+        XCTAssertEqual(ExcludedRoutes.normalizedDomain("xn--80ak6aa92e.com"), "xn--80ak6aa92e.com")
+        XCTAssertNil(ExcludedRoutes.normalizedDomain("example.123"))
+        XCTAssertNil(ExcludedRoutes.normalizedDomain("пример.рф"))
+        XCTAssertNil(ExcludedRoutes.normalizedDomain(String(repeating: "a", count: 64) + ".com"))
+        XCTAssertNil(ExcludedRoutes.normalizedDomain("a..com"))
+    }
+
+    func testResolveDomainsFromGroupsAndExtra() {
+        let groups = [RouteGroup(id: "ai", name: "AI", networks: [], domains: ["chatgpt.com", "claude.ai"])]
+        XCTAssertEqual(
+            ExcludedRoutes.resolveDomains(groupIDs: ["ai", "missing"], groups: groups, extra: ["CLAUDE.ai", "example.org"]),
+            ["chatgpt.com", "claude.ai", "example.org"]
+        )
+        XCTAssertTrue(ExcludedRoutes.resolveDomains(groupIDs: [], groups: groups, extra: []).isEmpty)
+    }
+
+    func testDomainCountLabels() {
+        XCTAssertEqual(ExcludedRoutes.domainCountLabel(1, language: "en"), "1 domain")
+        XCTAssertEqual(ExcludedRoutes.domainCountLabel(3, language: "en"), "3 domains")
+        let russian = [1: "1 домен", 3: "3 домена", 5: "5 доменов", 12: "12 доменов", 21: "21 домен"]
+        for (count, label) in russian {
+            XCTAssertEqual(ExcludedRoutes.domainCountLabel(count, language: "ru"), label)
+        }
+    }
+
+    func testGroupDecodesWithoutDomainsAndKeepsThem() throws {
+        let old = try JSONDecoder().decode(RouteGroup.self, from: Data(#"{"id":"x","name":"X","networks":["10.0.0.0/8"]}"#.utf8))
+        XCTAssertNil(old.domains)
+        let group = RouteGroup(id: "y", name: "Y", networks: [], domains: ["chatgpt.com"])
+        let decoded = try JSONDecoder().decode(RouteGroup.self, from: JSONEncoder().encode(group))
+        XCTAssertEqual(decoded.domains, ["chatgpt.com"])
+        XCTAssertEqual(decoded.entries, ["chatgpt.com"])
+    }
+
+    func testBypassHostsRequestValidation() {
+        let session = UUID()
+        XCTAssertNoThrow(try BypassHostsRequest(sessionID: session, addresses: ["104.18.35.156", "10.1.2.3"]).validate())
+        for bad in ["127.0.0.1", "0.1.2.3", "224.0.0.1", "1.2.3", "1.2.3.4/32"] {
+            XCTAssertThrowsError(try BypassHostsRequest(sessionID: session, addresses: [bad]).validate(), bad)
+        }
+        let tooMany = (0..<(BypassHostsRequest.limit + 1)).map { "10.0.\($0 / 250).\($0 % 250 + 1)" }
+        XCTAssertThrowsError(try BypassHostsRequest(sessionID: session, addresses: tooMany).validate())
+    }
+}
+
+final class RoutesLogicTests: XCTestCase {
+    private func info() -> TunnelInfo {
+        var info = TunnelInfo(interfaceName: "utun9")
+        info.routes = [
+            TunnelRoute(network: "10.20.0.0/19", kind: .tunnel),
+            TunnelRoute(network: "104.16.0.0/13", kind: .bypassExcluded),
+            TunnelRoute(network: "203.0.113.0/24", kind: .bypassExcluded),
+            TunnelRoute(network: "192.168.1.0/24", kind: .bypassLocal),
+        ]
+        info.bypassHosts = [
+            BypassHostRoute(address: "104.18.32.47", active: true, error: nil),
+            BypassHostRoute(address: "10.20.1.5", active: false, error: "conflicting route exists"),
+        ]
+        return info
+    }
+
+    func testRowsKindsAndReasons() {
+        let rows = RoutesLogic.rows(
+            info: info(),
+            domainsByAddress: ["104.18.32.47": ["chatgpt.com"]],
+            groups: [RouteGroup.cloudflare],
+            extraNetworks: ["203.0.113.0/24"]
+        )
+        XCTAssertEqual(rows.map(\.network), ["10.20.0.0/19", "104.16.0.0/13", "203.0.113.0/24", "192.168.1.0/24", "104.18.32.47/32", "10.20.1.5/32"])
+        XCTAssertEqual(rows.map(\.isBypass), [false, true, true, true, true, false])
+        XCTAssertEqual(rows[1].reason, "Cloudflare")
+        XCTAssertTrue(rows[4].reason.contains("chatgpt.com"))
+        XCTAssertTrue(rows[5].reason.contains("conflicting route exists"))
+    }
+
+    func testLongestMatchPrefersHostRoute() {
+        let rows = RoutesLogic.rows(info: info(), domainsByAddress: [:], groups: [], extraNetworks: [])
+        let address = IPv4Network.parseAddress("104.18.32.47")!
+        XCTAssertEqual(RoutesLogic.longestMatch(address: address, in: rows)?.network, "104.18.32.47/32")
+        XCTAssertEqual(RoutesLogic.longestMatch(address: IPv4Network.parseAddress("10.20.3.3")!, in: rows)?.network, "10.20.0.0/19")
+        XCTAssertNil(RoutesLogic.longestMatch(address: IPv4Network.parseAddress("8.8.8.8")!, in: rows))
+    }
+
+    func testParseRouteGetOutput() {
+        let output = """
+           route to: 104.18.35.156
+        destination: 104.16.0.0
+               mask: 255.248.0.0
+          interface: utun8
+              flags: <UP,DONE,STATIC>
+        """
+        XCTAssertEqual(RoutesLogic.parseRouteGet(output), RouteGetResult(interface: "utun8", gateway: nil))
+        let viaGateway = "    gateway: 192.168.1.1\n  interface: en0\n"
+        XCTAssertEqual(RoutesLogic.parseRouteGet(viaGateway), RouteGetResult(interface: "en0", gateway: "192.168.1.1"))
+    }
+}
+

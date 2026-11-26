@@ -22,6 +22,8 @@ SplitConnect connects to Cisco AnyConnect / ocserv, GlobalProtect, Juniper, Puls
   - extra networks for a single profile.
 
   Every group is off by default; turn on what you need per profile.
+- **Bypass domains.** Groups and profiles also accept domain names such as `chatgpt.com`. After connecting, SplitConnect resolves them, and the helper adds host routes for their addresses via the route that traffic would take without the VPN (the system default route). Addresses are re-checked every 5 minutes and after wake; all host routes are removed on disconnect.
+- **Routes window.** See every route of the connection — through the tunnel or around it, and why (server, group, extra network, local network, domain) — with search, filter, copy and export. “Check address” tells whether an IP or a domain currently goes through the tunnel.
 - **Standalone.** libopenconnect, GnuTLS, nettle, GMP, libtasn1 and stoken are linked statically. Nothing from Homebrew is needed to run the app. Server certificates are checked against the macOS Keychain trust store.
 - **Profiles** with the same options as openconnect-gui: gateway, protocol, user, group, CA certificate, pinned server certificate, one-time passwords (TOTP / HOTP / RSA SecurID), client certificate and key, reconnect timeout, DTLS, system proxy, reported OS.
 - **Keychain.** Passwords, OTP secrets and the secret part of a gateway URL (`?…`, e.g. ocserv camouflage) are stored in the Keychain, never in plain text.
@@ -119,7 +121,8 @@ The project is signed ad hoc (no Apple Developer team). After every rebuild the 
 
 - SAML / SSO sign-in is not supported yet.
 - A client key with a passphrase works for sign-in but not for the tunnel.
-- Bypass networks are IPv4 only.
+- Bypass networks and domains are IPv4 only.
+- Domains are matched by name only: wildcards like `*.example.com` are not supported. A browser with its own DNS (DNS over HTTPS) may get different addresses than the system resolver; turn it off if some requests still go through the tunnel.
 
 ## Troubleshooting
 

@@ -37,9 +37,9 @@ struct ProfileEditorView: View {
         _gatewayText = State(initialValue: profile?.gateway ?? "")
         _nameEdited = State(initialValue: profile != nil)
         _secretsLoaded = State(initialValue: profile == nil)
-        _excludedRoutesText = State(initialValue: profile?.excludedRoutes?.joined(separator: "\n") ?? "")
+        _excludedRoutesText = State(initialValue: ((profile?.excludedRoutes ?? []) + (profile?.excludedDomains ?? [])).joined(separator: "\n"))
         _selectedRouteGroups = State(initialValue: Set(profile?.excludedRouteGroups ?? []))
-        _showExtraRoutes = State(initialValue: !(profile?.excludedRoutes ?? []).isEmpty)
+        _showExtraRoutes = State(initialValue: !(profile?.excludedRoutes ?? []).isEmpty || !(profile?.excludedDomains ?? []).isEmpty)
     }
 
     private var trimmedName: String { profile.name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -49,10 +49,19 @@ struct ProfileEditorView: View {
     private var isValid: Bool {
         !trimmedName.isEmpty && !nameTaken && !gatewayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && parsedExtraRoutes.invalid.isEmpty && resolvedExcludedRoutes.count <= SplitRouteFilter.excludedLimit
+            && resolvedExcludedDomains.count <= ExcludedRoutes.domainLimit
     }
 
     private var parsedExtraRoutes: ExcludedRoutes.Parsed {
         ExcludedRoutes.parse(excludedRoutesText)
+    }
+
+    private var resolvedExcludedDomains: [String] {
+        ExcludedRoutes.resolveDomains(
+            groupIDs: Array(selectedRouteGroups),
+            groups: routeGroups.allGroups,
+            extra: parsedExtraRoutes.domains
+        )
     }
 
     private var resolvedExcludedRoutes: [String] {
@@ -297,8 +306,8 @@ struct ProfileEditorView: View {
                 Toggle(isOn: routeGroupBinding(group.id)) {
                     Text(group.name)
                     Text(group.isBuiltIn
-                        ? String(localized: "\(ExcludedRoutes.countLabel(group.networks.count)) · built-in")
-                        : ExcludedRoutes.countLabel(group.networks.count))
+                        ? String(localized: "\(group.summary) · built-in")
+                        : group.summary)
                 }
             }
             HStack {
@@ -318,15 +327,17 @@ struct ProfileEditorView: View {
             Text("Bypass Networks")
         } footer: {
             if !parsedExtraRoutes.invalid.isEmpty {
-                Text("Not an IPv4 network: \(parsedExtraRoutes.invalid.prefix(3).joined(separator: ", "))")
+                Text("Not an IPv4 network or domain: \(parsedExtraRoutes.invalid.prefix(3).joined(separator: ", "))")
                     .foregroundStyle(.red)
             } else if resolvedExcludedRoutes.count > SplitRouteFilter.excludedLimit {
                 Text("No more than \(SplitRouteFilter.excludedLimit) networks, currently \(resolvedExcludedRoutes.count)")
                     .foregroundStyle(.red)
-            } else if resolvedExcludedRoutes.isEmpty {
+            } else if resolvedExcludedDomains.count > ExcludedRoutes.domainLimit {
+                Text("No more than \(ExcludedRoutes.domainLimit) domains").foregroundStyle(.red)
+            } else if resolvedExcludedRoutes.isEmpty && resolvedExcludedDomains.isEmpty {
                 Text("Routes from the server to the selected networks are not added to the tunnel, so traffic to them goes the usual way.")
             } else {
-                Text("Bypass: \(ExcludedRoutes.countLabel(resolvedExcludedRoutes.count)). Routes from the server to these networks are not added to the tunnel.")
+                Text("Bypass: \(RouteGroup(id: "", name: "", networks: resolvedExcludedRoutes, domains: resolvedExcludedDomains).summary). Networks and addresses of domains go around the tunnel. One network, address or domain per line.")
             }
         }
     }
@@ -443,6 +454,8 @@ struct ProfileEditorView: View {
         updated.reconnectTimeout = min(max(updated.reconnectTimeout, 0), 86_400)
         let extraRoutes = parsedExtraRoutes.networks
         updated.excludedRoutes = extraRoutes.isEmpty ? nil : extraRoutes
+        let extraDomains = parsedExtraRoutes.domains
+        updated.excludedDomains = extraDomains.isEmpty ? nil : extraDomains
         let groupIDs = routeGroups.allGroups.map(\.id).filter(selectedRouteGroups.contains)
         updated.excludedRouteGroups = groupIDs.isEmpty ? nil : groupIDs
         let id = updated.id

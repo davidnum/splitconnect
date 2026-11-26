@@ -42,8 +42,8 @@ settings:
       - -framework
       - CoreFoundation
     SWIFT_OBJC_BRIDGING_HEADER: Sources/COpenConnect/Bridging.h
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
 
 targets:
   SplitConnect:
@@ -109,6 +109,7 @@ targets:
       - Sources/App/Model/VPNProfile.swift
       - Sources/App/Model/RouteGroup.swift
       - Sources/App/Model/RouteGroupPresets.swift
+      - Sources/App/Model/RoutesLogic.swift
       - Sources/App/Model/LogStore.swift
     settings:
       base:

@@ -63,6 +63,7 @@ struct VPNProfile: Codable, Identifiable, Hashable {
     var reportedOS = "mac-intel"
     var excludedRoutes: [String]?
     var excludedRouteGroups: [String]?
+    var excludedDomains: [String]?
 
     init(name: String = "", gateway: String = "") {
         self.name = name

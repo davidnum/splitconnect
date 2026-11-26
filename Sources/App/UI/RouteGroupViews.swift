@@ -11,8 +11,8 @@ struct RouteGroupEditing: Identifiable {
     var group: RouteGroup
     var mode: Mode
 
-    static func create(networks: [String] = [], name: String = "") -> RouteGroupEditing {
-        RouteGroupEditing(group: RouteGroup(id: UUID().uuidString, name: name, networks: networks), mode: .create)
+    static func create(networks: [String] = [], domains: [String] = [], name: String = "") -> RouteGroupEditing {
+        RouteGroupEditing(group: RouteGroup(id: UUID().uuidString, name: name, networks: networks, domains: domains.isEmpty ? nil : domains), mode: .create)
     }
 }
 
@@ -29,7 +29,7 @@ struct RouteGroupEditor: View {
         self.editing = editing
         self.onSave = onSave
         _name = State(initialValue: editing.group.name)
-        _text = State(initialValue: editing.group.networks.joined(separator: "\n"))
+        _text = State(initialValue: editing.group.entries.joined(separator: "\n"))
     }
 
     private var isReadOnly: Bool { editing.mode == .view }
@@ -38,8 +38,8 @@ struct RouteGroupEditor: View {
     private var nameTaken: Bool { groups.isNameTaken(trimmedName, excluding: editing.group.id) }
 
     private var isValid: Bool {
-        !trimmedName.isEmpty && !nameTaken && parsed.invalid.isEmpty && !parsed.networks.isEmpty
-            && parsed.networks.count <= SplitRouteFilter.excludedLimit
+        !trimmedName.isEmpty && !nameTaken && parsed.invalid.isEmpty && !parsed.entries.isEmpty
+            && parsed.networks.count <= SplitRouteFilter.excludedLimit && parsed.domains.count <= ExcludedRoutes.domainLimit
     }
 
     var body: some View {
@@ -62,13 +62,15 @@ struct RouteGroupEditor: View {
                     Text("Networks")
                 } footer: {
                     if !parsed.invalid.isEmpty {
-                        Text("Not an IPv4 network: \(parsed.invalid.prefix(3).joined(separator: ", "))").foregroundStyle(.red)
+                        Text("Not an IPv4 network or domain: \(parsed.invalid.prefix(3).joined(separator: ", "))").foregroundStyle(.red)
                     } else if parsed.networks.count > SplitRouteFilter.excludedLimit {
                         Text("No more than \(SplitRouteFilter.excludedLimit) networks").foregroundStyle(.red)
+                    } else if parsed.domains.count > ExcludedRoutes.domainLimit {
+                        Text("No more than \(ExcludedRoutes.domainLimit) domains").foregroundStyle(.red)
                     } else if isReadOnly {
                         Text("A built-in group can’t be changed. Make a copy instead.")
                     } else {
-                        Text("One network or single address per line, for example 104.16.0.0/13 or 1.2.3.4. Currently: \(ExcludedRoutes.countLabel(parsed.networks.count)).")
+                        Text("One network, address or domain per line, for example 104.16.0.0/13, 1.2.3.4 or chatgpt.com. Currently: \(RouteGroup(id: "", name: "", networks: parsed.networks, domains: parsed.domains).summary).")
                     }
                 }
             }
@@ -95,7 +97,7 @@ struct RouteGroupEditor: View {
     }
 
     private func save() {
-        let group = RouteGroup(id: editing.group.id, name: trimmedName, networks: parsed.networks)
+        let group = RouteGroup(id: editing.group.id, name: trimmedName, networks: parsed.networks, domains: parsed.domains.isEmpty ? nil : parsed.domains)
         groups.upsert(group)
         onSave(group)
         dismiss()
@@ -146,14 +148,14 @@ struct RouteGroupsSettingsTab: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
-                Text(group.isBuiltIn ? String(localized: "\(ExcludedRoutes.countLabel(group.networks.count)) · built-in") : ExcludedRoutes.countLabel(group.networks.count))
+                Text(group.isBuiltIn ? String(localized: "\(group.summary) · built-in") : group.summary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if group.isBuiltIn {
                 Button("View") { editing = RouteGroupEditing(group: group, mode: .view) }
-                Button("Duplicate") { editing = .create(networks: group.networks, name: String(localized: "\(group.name) — copy")) }
+                Button("Duplicate") { editing = .create(networks: group.networks, domains: group.domains ?? [], name: String(localized: "\(group.name) — copy")) }
             } else {
                 Button("Edit") { editing = RouteGroupEditing(group: group, mode: .edit) }
                 Button {

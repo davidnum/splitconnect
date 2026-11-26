@@ -14,7 +14,7 @@ Requires a Mac with Apple Silicon (M1 or later) running macOS 15 or later. Nothi
 3. Launch SplitConnect, create a profile (gateway address, user name) and connect.
    On the first connection SplitConnect asks for an administrator password to install the helper that sets up the tunnel.
 
-Bypass networks: in a profile you can turn on network groups (Cloudflare, Google Cloud, Hetzner, Selectel, Yandex Cloud) or your own; routes the server pushes into those networks will not go through the VPN. Everything is off by default.
+Bypass networks: in a profile you can turn on network groups (Cloudflare, Google Cloud, Hetzner, Selectel, Yandex Cloud) or your own, and add networks or domain names (for example chatgpt.com); traffic to them will not go through the VPN. Everything is off by default. The Routes window (Show… next to Routes while connected) lists what goes through the tunnel and can check any address.
 
 Language: Settings → General → Language (System, English, Русский).
 

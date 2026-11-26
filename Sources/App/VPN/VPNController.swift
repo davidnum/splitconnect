@@ -57,6 +57,13 @@ final class VPNController: AuthSessionDelegate {
     @ObservationIgnored private var reconnectTask: Task<Void, Never>?
     @ObservationIgnored private var authCancelledByUser = false
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
+    @ObservationIgnored private var bypassTimer: Timer?
+    @ObservationIgnored private var bypassTask: Task<Void, Never>?
+    @ObservationIgnored private var sentBypassAddresses: [String]?
+
+    private(set) var bypassDomainsByAddress: [String: [String]] = [:]
+    private(set) var unresolvedBypassDomains: [String] = []
+    private(set) var bypassRefreshedAt: Date?
 
     init(profiles: ProfileStore, routeGroups: RouteGroupStore, log: LogStore) {
         self.profiles = profiles
@@ -75,6 +82,86 @@ final class VPNController: AuthSessionDelegate {
         guard phase == .connected else { return }
         log.append("Mac woke up, reconnecting the tunnel")
         helper.reconnect()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            self?.refreshBypassHosts(force: true)
+        }
+    }
+
+    func refreshBypassHosts() {
+        refreshBypassHosts(force: true)
+    }
+
+    private func refreshBypassHosts(force: Bool) {
+        guard phase == .connected, let profile = activeProfile, let sessionID = tunnelStatus.sessionID else { return }
+        let domains = ExcludedRoutes.resolveDomains(
+            groupIDs: profile.excludedRouteGroups ?? [],
+            groups: routeGroups.allGroups,
+            extra: profile.excludedDomains ?? []
+        )
+        if domains.isEmpty && (sentBypassAddresses ?? []).isEmpty {
+            bypassDomainsByAddress = [:]
+            unresolvedBypassDomains = []
+            return
+        }
+        bypassTask?.cancel()
+        bypassTask = Task { [weak self] in
+            let resolved = await Task.detached(priority: .utility) {
+                domains.map { (domain: $0, addresses: HostResolver.ipv4Addresses(for: $0)) }
+            }.value
+            guard let self, !Task.isCancelled, self.phase == .connected, self.tunnelStatus.sessionID == sessionID else { return }
+            var byAddress: [String: [String]] = [:]
+            var unresolved: [String] = []
+            for entry in resolved {
+                let usable = entry.addresses.filter(Self.isBypassableAddress)
+                if usable.isEmpty { unresolved.append(entry.domain) }
+                for address in usable { byAddress[address, default: []].append(entry.domain) }
+            }
+            let addresses = Array(byAddress.keys.sorted { (IPv4Network.parseAddress($0) ?? 0) < (IPv4Network.parseAddress($1) ?? 0) }
+                .prefix(BypassHostsRequest.limit))
+            self.bypassDomainsByAddress = byAddress
+            self.unresolvedBypassDomains = unresolved
+            self.bypassRefreshedAt = Date()
+            if !unresolved.isEmpty {
+                self.log.append("Could not resolve bypass domains: \(unresolved.joined(separator: ", "))", level: .error)
+            }
+            guard force || addresses != self.sentBypassAddresses else { return }
+            do {
+                if let error = try await self.helper.updateBypassHosts(BypassHostsRequest(sessionID: sessionID, addresses: addresses)) {
+                    self.log.append("Bypass routes for domains were not applied: \(error)", level: .error)
+                } else {
+                    self.sentBypassAddresses = addresses
+                    self.log.append("Bypass routes for domains: \(addresses.count) addresses from \(domains.count) domains")
+                }
+            } catch {
+                self.log.append("Bypass routes for domains were not applied: \(error.localizedDescription)", level: .error)
+            }
+        }
+    }
+
+    private func startBypassRefresh() {
+        stopBypassRefresh()
+        refreshBypassHosts(force: true)
+        bypassTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshBypassHosts(force: true) }
+        }
+    }
+
+    private func stopBypassRefresh() {
+        bypassTimer?.invalidate()
+        bypassTimer = nil
+        bypassTask?.cancel()
+        bypassTask = nil
+        sentBypassAddresses = nil
+        bypassDomainsByAddress = [:]
+        unresolvedBypassDomains = []
+        bypassRefreshedAt = nil
+    }
+
+    nonisolated private static func isBypassableAddress(_ address: String) -> Bool {
+        guard let value = IPv4Network.parseAddress(address) else { return false }
+        let first = value >> 24
+        return first != 0 && first != 127 && first < 224
     }
 
     var activeProfile: VPNProfile? { profiles.profile(id: activeProfileID) }
@@ -424,6 +511,7 @@ final class VPNController: AuthSessionDelegate {
             phase = .connected
             guard previousPhase != .connected else { return }
             reconnectAttempts = 0
+            startBypassRefresh()
             if !reattached {
                 didConnect(status)
             }
@@ -475,6 +563,7 @@ final class VPNController: AuthSessionDelegate {
 
     private func finishIdle(error: String?) {
         setStatsPolling(false)
+        stopBypassRefresh()
         stats = nil
         phase = .idle
         if error == nil {

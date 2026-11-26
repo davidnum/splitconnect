@@ -11,7 +11,7 @@ enum HelperConstants {
     static let vpncScriptArgument = "--vpnc-script"
     static let vpncScriptCommand = "\(installedExecutablePath) \(vpncScriptArgument)"
     static let launchdPlistPath = "/Library/LaunchDaemons/\(label).plist"
-    static let protocolVersion = 1
+    static let protocolVersion = 2
 }
 
 @objc(SCHelperProtocol)
@@ -22,6 +22,7 @@ protocol HelperProtocol {
     func reconnectTunnel()
     func currentStatus(reply: @escaping (Data) -> Void)
     func requestStats()
+    func updateBypassHosts(_ request: Data, reply: @escaping (String?) -> Void)
 }
 
 @objc(SCHelperClientProtocol)

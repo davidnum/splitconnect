@@ -8,6 +8,7 @@
       "shouldTranslate": false
     },
     "%1$@ — copy %2$lld": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -17,7 +18,18 @@
         }
       }
     },
+    "%1$@: %2$@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
     "%1$lld d %2$@": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -28,11 +40,22 @@
       }
     },
     "%1$lld of %2$lld": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld из %2$lld"
+          }
+        }
+      }
+    },
+    "%1$lld via tunnel · %2$lld bypass": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld через туннель · %2$lld мимо туннеля"
           }
         }
       }
@@ -157,7 +180,18 @@
         }
       }
     },
+    "All traffic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Весь трафик"
+          }
+        }
+      }
+    },
     "all traffic": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -247,12 +281,43 @@
         }
       }
     },
+    "Bypass: %@. Networks and addresses of domains go around the tunnel. One network, address or domain per line.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мимо туннеля: %@. Сети и адреса доменов идут мимо туннеля. Сеть, адрес или домен на строку."
+          }
+        }
+      }
+    },
     "Bypass: %@. Routes from the server to these networks are not added to the tunnel.": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Мимо туннеля: %@. Маршруты от сервера в эти сети не ставятся в туннель."
+          }
+        }
+      }
+    },
+    "Bypasses the tunnel (via %1$@, gateway %2$@)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мимо туннеля (через %1$@, шлюз %2$@)"
+          }
+        }
+      }
+    },
+    "Bypasses the tunnel (via %@)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мимо туннеля (через %@)"
           }
         }
       }
@@ -293,6 +358,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сертификаты"
+          }
+        }
+      }
+    },
+    "Check": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        }
+      }
+    },
+    "Check address": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить адрес"
           }
         }
       }
@@ -547,6 +632,16 @@
         }
       }
     },
+    "Could not resolve %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось определить адрес %@"
+          }
+        }
+      }
+    },
     "Could not save network groups: %@": {
       "localizations": {
         "ru": {
@@ -577,12 +672,32 @@
         }
       }
     },
+    "Couldn’t Save Routes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить маршруты"
+          }
+        }
+      }
+    },
     "Debug": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отладка"
+          }
+        }
+      }
+    },
+    "Default route": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут по умолчанию"
           }
         }
       }
@@ -737,6 +852,26 @@
         }
       }
     },
+    "Domain": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Домен"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
     "DTLS cipher": {
       "localizations": {
         "ru": {
@@ -793,6 +928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Изменить…"
+          }
+        }
+      }
+    },
+    "Enter an IPv4 address or a domain name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите IPv4-адрес или доменное имя"
           }
         }
       }
@@ -1107,6 +1252,16 @@
         }
       }
     },
+    "IP address or domain": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP-адрес или домен"
+          }
+        }
+      }
+    },
     "IPv4": {
       "shouldTranslate": false
     },
@@ -1162,6 +1317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Загружен"
+          }
+        }
+      }
+    },
+    "Local network of this Mac": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальная сеть Mac"
           }
         }
       }
@@ -1347,11 +1512,22 @@
       }
     },
     "No more than %1$lld networks, currently %2$lld": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Не больше %1$lld сетей, сейчас %2$lld"
+          }
+        }
+      }
+    },
+    "No more than %lld domains": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не больше %lld доменов"
           }
         }
       }
@@ -1376,7 +1552,7 @@
         }
       }
     },
-    "No Profiles": {
+    "No profiles": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1386,7 +1562,7 @@
         }
       }
     },
-    "No profiles": {
+    "No Profiles": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1406,6 +1582,16 @@
         }
       }
     },
+    "No routes": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет маршрутов"
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "ru": {
@@ -1416,7 +1602,18 @@
         }
       }
     },
+    "Not an IPv4 network or domain: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сеть IPv4 и не домен: %@"
+          }
+        }
+      }
+    },
     "Not an IPv4 network: %@": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -1487,11 +1684,22 @@
       }
     },
     "One network or single address per line, for example 104.16.0.0/13 or 1.2.3.4. Currently: %@.": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сеть или отдельный адрес на строку, например 104.16.0.0/13 или 1.2.3.4. Сейчас: %@."
+          }
+        }
+      }
+    },
+    "One network, address or domain per line, for example 104.16.0.0/13, 1.2.3.4 or chatgpt.com. Currently: %@.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеть, адрес или домен на строку, например 104.16.0.0/13, 1.2.3.4 или chatgpt.com. Сейчас: %@."
           }
         }
       }
@@ -1606,22 +1814,22 @@
         }
       }
     },
-    "Password": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пароль"
-          }
-        }
-      }
-    },
     "password": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "пароль"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль"
           }
         }
       }
@@ -1716,6 +1924,16 @@
         }
       }
     },
+    "Pushed by the server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прислал сервер"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ru": {
@@ -1776,6 +1994,16 @@
         }
       }
     },
+    "Refresh Domains": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить домены"
+          }
+        }
+      }
+    },
     "Reinstall": {
       "localizations": {
         "ru": {
@@ -1832,6 +2060,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Корневой сертификат (CA)"
+          }
+        }
+      }
+    },
+    "Route": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут"
+          }
+        }
+      }
+    },
+    "Route not found": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Маршрут не найден"
           }
         }
       }
@@ -2026,6 +2274,16 @@
         }
       }
     },
+    "Show…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать…"
+          }
+        }
+      }
+    },
     "Sign In": {
       "localizations": {
         "ru": {
@@ -2056,22 +2314,22 @@
         }
       }
     },
-    "Sign-in": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вход"
-          }
-        }
-      }
-    },
     "sign-in": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "вход"
+          }
+        }
+      }
+    },
+    "Sign-in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход"
           }
         }
       }
@@ -2342,6 +2600,16 @@
         }
       }
     },
+    "Through the tunnel (%@)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Через туннель (%@)"
+          }
+        }
+      }
+    },
     "Time": {
       "localizations": {
         "ru": {
@@ -2363,6 +2631,7 @@
       }
     },
     "Too many bypass networks: %1$lld, the limit is %2$lld": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2402,6 +2671,16 @@
         }
       }
     },
+    "Tunnel": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Туннель"
+          }
+        }
+      }
+    },
     "tunnel": {
       "localizations": {
         "ru": {
@@ -2428,6 +2707,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "неизвестная причина"
+          }
+        }
+      }
+    },
+    "Unresolved: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не определены: %@"
+          }
+        }
+      }
+    },
+    "Updated": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлено"
           }
         }
       }

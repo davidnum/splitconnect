@@ -52,6 +52,11 @@ final class HelperClient: NSObject, HelperClientProtocol {
         return status
     }
 
+    func updateBypassHosts(_ request: BypassHostsRequest) async throws -> String? {
+        let data = try JSONEncoder().encode(request)
+        return try await call(timeout: 30) { proxy, reply in proxy.updateBypassHosts(data, reply: reply) }
+    }
+
     func requestStats() {
         (activeConnection().remoteObjectProxyWithErrorHandler { _ in } as? HelperProtocol)?.requestStats()
     }

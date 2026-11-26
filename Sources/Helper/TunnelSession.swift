@@ -170,7 +170,7 @@ final class TunnelSession: OpenConnectLogTarget, @unchecked Sendable {
         connected = true
         lock.unlock()
         let info = collectInfo(vpn)
-        reportLocalRouteConflicts(vpn, interface: info.interfaceName)
+        reportLocalRouteConflicts(vpn, info: info)
         controller?.sessionConnected(self, info: info)
 
         repeat {
@@ -193,6 +193,7 @@ final class TunnelSession: OpenConnectLogTarget, @unchecked Sendable {
         var cstpOptions: UnsafePointer<oc_vpn_option>?
         var dtlsOptions: UnsafePointer<oc_vpn_option>?
         guard openconnect_get_ip_info(vpn, &ipInfo, &cstpOptions, &dtlsOptions) == 0 else { return info }
+        var rawRoutes: [String] = []
 
         if let ip = ipInfo?.pointee {
             info.ipv4Address = OpenConnect.string(ip.addr)
@@ -204,6 +205,9 @@ final class TunnelSession: OpenConnectLogTarget, @unchecked Sendable {
             var include = ip.split_includes
             while let current = include {
                 info.splitIncludeCount += 1
+                if let route = OpenConnect.string(current.pointee.route) {
+                    rawRoutes.append(route)
+                }
                 include = current.pointee.next
             }
             var dns = ip.split_dns
@@ -214,6 +218,7 @@ final class TunnelSession: OpenConnectLogTarget, @unchecked Sendable {
                 dns = current.pointee.next
             }
         }
+        info.routes = classifyRoutes(rawRoutes, interface: info.interfaceName).routes
 
         var option = cstpOptions
         while let current = option {
@@ -226,34 +231,58 @@ final class TunnelSession: OpenConnectLogTarget, @unchecked Sendable {
         return info
     }
 
-    private func reportLocalRouteConflicts(_ vpn: OpaquePointer, interface: String?) {
+    private func classifyRoutes(_ rawRoutes: [String], interface: String?) -> (routes: [TunnelRoute], allDropped: Bool) {
+        let localNetworks = SplitRouteFilter.localNetworks(excluding: interface)
+        let excludedNetworks = request.excludedNetworks
+        let routes = rawRoutes.map { raw -> TunnelRoute in
+            guard let network = IPv4Network.parseRoute(raw) else { return TunnelRoute(network: raw, kind: .tunnel) }
+            let kind: TunnelRouteKind
+            if localNetworks.contains(where: { $0.contains(network) }) {
+                kind = .bypassLocal
+            } else if excludedNetworks.contains(where: { $0.contains(network) }) {
+                kind = .bypassExcluded
+            } else {
+                kind = .tunnel
+            }
+            return TunnelRoute(network: network.description, kind: kind)
+        }
+        let allDropped = !routes.isEmpty && routes.allSatisfy { $0.kind != .tunnel }
+        if allDropped {
+            return (routes.map { TunnelRoute(network: $0.network, kind: .tunnel) }, true)
+        }
+        return (routes, false)
+    }
+
+    private func reportLocalRouteConflicts(_ vpn: OpaquePointer, info: TunnelInfo) {
         var ipInfo: UnsafePointer<oc_ip_info>?
         var cstpOptions: UnsafePointer<oc_vpn_option>?
         var dtlsOptions: UnsafePointer<oc_vpn_option>?
         guard openconnect_get_ip_info(vpn, &ipInfo, &cstpOptions, &dtlsOptions) == 0, let ip = ipInfo?.pointee else { return }
-        var routes: [String] = []
+        var rawRoutes: [String] = []
         var include = ip.split_includes
         while let current = include {
             if let route = OpenConnect.string(current.pointee.route) {
-                routes.append(route)
+                rawRoutes.append(route)
             }
             include = current.pointee.next
         }
-        let localNetworks = SplitRouteFilter.localNetworks(excluding: interface)
-        let excludedNetworks = request.excludedNetworks
-        let conflicts = SplitRouteFilter.conflicts(routes: routes, localNetworks: localNetworks + excludedNetworks)
-        if !conflicts.isEmpty, conflicts.count == routes.count {
+        let classified = classifyRoutes(rawRoutes, interface: info.interfaceName)
+        if classified.allDropped {
             controller?.sessionLog(
                 level: Int(PRG_INFO),
                 message: "All server routes fall into the local network or profile exclusions; keeping them in the tunnel"
             )
             return
         }
-        for network in conflicts {
-            let message = excludedNetworks.contains(where: { $0.contains(network) })
-                ? "Route \(network) is excluded in the profile and bypasses the tunnel"
-                : "Route \(network) matches the Mac's local network and stays there instead of the tunnel"
-            controller?.sessionLog(level: Int(PRG_INFO), message: message)
+        for route in classified.routes {
+            switch route.kind {
+            case .tunnel:
+                continue
+            case .bypassExcluded:
+                controller?.sessionLog(level: Int(PRG_INFO), message: "Route \(route.network) is excluded in the profile and bypasses the tunnel")
+            case .bypassLocal:
+                controller?.sessionLog(level: Int(PRG_INFO), message: "Route \(route.network) matches the Mac's local network and stays there instead of the tunnel")
+            }
         }
     }
 

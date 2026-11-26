@@ -65,6 +65,17 @@ final class ClientConnection: NSObject, HelperProtocol {
         }
     }
 
+    func updateBypassHosts(_ request: Data, reply: @escaping (String?) -> Void) {
+        attachIfNeeded()
+        do {
+            let decoded = try JSONDecoder().decode(BypassHostsRequest.self, from: request)
+            try decoded.validate()
+            reply(tunnel.updateBypassHosts(decoded))
+        } catch {
+            reply(error.localizedDescription)
+        }
+    }
+
     func stopTunnel(reply: @escaping () -> Void) {
         attachIfNeeded()
         tunnel.stop()

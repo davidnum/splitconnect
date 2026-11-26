@@ -40,6 +40,41 @@ struct TunnelInfo: Codable, Equatable, Sendable {
     var cstpCipher: String?
     var dtlsCipher: String?
     var banner: String?
+    var routes: [TunnelRoute] = []
+    var bypassHosts: [BypassHostRoute] = []
+}
+
+enum TunnelRouteKind: String, Codable, Sendable {
+    case tunnel
+    case bypassExcluded
+    case bypassLocal
+}
+
+struct TunnelRoute: Codable, Equatable, Sendable {
+    var network: String
+    var kind: TunnelRouteKind
+}
+
+struct BypassHostRoute: Codable, Equatable, Sendable {
+    var address: String
+    var active: Bool
+    var error: String?
+}
+
+struct BypassHostsRequest: Codable, Sendable {
+    static let limit = 512
+
+    var sessionID: UUID
+    var addresses: [String]
+
+    func validate() throws {
+        guard addresses.count <= Self.limit else { throw TunnelRequestError.invalid("addresses") }
+        for address in addresses {
+            guard let value = IPv4Network.parseAddress(address) else { throw TunnelRequestError.invalid("addresses") }
+            let first = value >> 24
+            guard first != 0, first != 127, first < 224 else { throw TunnelRequestError.invalid("addresses") }
+        }
+    }
 }
 
 struct TunnelStats: Codable, Equatable, Sendable {

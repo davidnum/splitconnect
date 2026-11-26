@@ -117,6 +117,8 @@ private struct ConnectionInfoGrid: View {
     let status: TunnelStatus
     let stats: TunnelStats?
 
+    @State private var showRoutes = false
+
     private var info: TunnelInfo { status.info ?? TunnelInfo() }
 
     var body: some View {
@@ -169,7 +171,11 @@ private struct ConnectionInfoGrid: View {
                 Text(info.dtlsCipher.nilIfBlank ?? String(localized: "not used"))
             }
             InfoRow(label: "Routes") {
-                Text(info.splitIncludeCount == 0 ? String(localized: "all traffic") : "\(info.splitIncludeCount)")
+                HStack(spacing: 8) {
+                    Text(info.routes.isEmpty ? String(localized: "All traffic") : RoutesLogic.summary(for: info))
+                    Button("Show…") { showRoutes = true }
+                        .controlSize(.small)
+                }
             }
             InfoRow(label: "Received / Sent") {
                 if let stats {
@@ -181,6 +187,9 @@ private struct ConnectionInfoGrid: View {
             }
         }
         .textSelection(.enabled)
+        .sheet(isPresented: $showRoutes) {
+            RoutesView()
+        }
     }
 
     private var splitDomains: String {
