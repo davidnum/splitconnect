@@ -1,0 +1,6 @@
+build/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.xcodeproj/
+Scripts/phase0/

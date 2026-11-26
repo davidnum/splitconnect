@@ -1,0 +1,21 @@
+SplitConnect — an OpenConnect client (AnyConnect, ocserv, GlobalProtect and more) for the macOS menu bar.
+
+Requires a Mac with Apple Silicon (M1 or later) running macOS 15 or later. Nothing else to install.
+
+1. Drag SplitConnect.app into the Applications folder.
+
+2. The app is not signed with an Apple Developer ID, so macOS will not open it with a double-click.
+   Open Terminal and run:
+
+       xattr -dr com.apple.quarantine /Applications/SplitConnect.app
+
+   Or try to open SplitConnect, then go to System Settings → Privacy & Security → Open Anyway.
+
+3. Launch SplitConnect, create a profile (gateway address, user name) and connect.
+   On the first connection SplitConnect asks for an administrator password to install the helper that sets up the tunnel.
+
+Bypass networks: in a profile you can turn on network groups (Cloudflare, Google Cloud, Hetzner, Selectel, Yandex Cloud) or your own; routes the server pushes into those networks will not go through the VPN. Everything is off by default.
+
+Language: Settings → General → Language (System, English, Русский).
+
+Uninstall: Settings → Helper → Uninstall, then move SplitConnect.app to the Trash.

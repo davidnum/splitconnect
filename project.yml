@@ -1,0 +1,137 @@
+name: SplitConnect
+options:
+  bundleIdPrefix: io.github.davidnum
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    HEADER_SEARCH_PATHS: ["$(SRCROOT)/build/deps/include", "$(SRCROOT)/Sources/COpenConnect"]
+    LIBRARY_SEARCH_PATHS: ["$(SRCROOT)/build/deps/lib"]
+    OTHER_LDFLAGS:
+      - -lopenconnect
+      - -lgnutls
+      - -lhogweed
+      - -lgmp
+      - -lnettle
+      - -ltasn1
+      - -lstoken
+      - -ltomcrypt
+      - -ltommath
+      - -lxml2
+      - -lz
+      - -liconv
+      - -framework
+      - PCSC
+      - -framework
+      - Security
+      - -framework
+      - CoreFoundation
+    SWIFT_OBJC_BRIDGING_HEADER: Sources/COpenConnect/Bridging.h
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  SplitConnect:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/App
+      - Sources/Shared
+      - Sources/COpenConnect
+      - Resources/Assets.xcassets
+      - Resources/Localizable.xcstrings
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: SplitConnect
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: ""
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.davidnum.splitconnect
+            CFBundleURLSchemes: [splitconnect]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidnum.splitconnect
+        PRODUCT_NAME: SplitConnect
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_APP_SANDBOX: NO
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - target: SplitConnectHelper
+        embed: false
+        link: false
+    postBuildScripts:
+      - name: Embed privileged helper
+        script: '"$SRCROOT/Scripts/embed-helper.sh"'
+        basedOnDependencyAnalysis: false
+
+  SplitConnectHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - Sources/Helper
+      - Sources/Shared
+      - Sources/COpenConnect
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidnum.splitconnect.helper
+        PRODUCT_NAME: SplitConnectHelper
+        SKIP_INSTALL: YES
+
+  SplitConnectTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/Shared
+      - Sources/COpenConnect
+      - Sources/App/Model/VPNProfile.swift
+      - Sources/App/Model/RouteGroup.swift
+      - Sources/App/Model/RouteGroupPresets.swift
+      - Sources/App/Model/LogStore.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.davidnum.splitconnect.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  SplitConnect:
+    build:
+      targets:
+        SplitConnect: all
+        SplitConnectHelper: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SplitConnectTests
+  SplitConnectTests:
+    build:
+      targets:
+        SplitConnectTests: [test]
+    test:
+      config: Debug
+      targets:
+        - SplitConnectTests
