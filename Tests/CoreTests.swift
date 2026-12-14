@@ -484,3 +484,68 @@ final class RoutesLogicTests: XCTestCase {
     }
 }
 
+
+final class SystemRouteTableTests: XCTestCase {
+    private let sample = """
+    Routing tables
+
+    Internet:
+    Destination        Gateway            Flags               Netif Expire
+    default            192.168.1.1        UGScg                 en0
+    0/1                10.33.0.2          UGSc               utun22
+    0/1                192.168.1.1        UGScIg                en0
+    104.16/13          10.99.0.5          UGSc                utun9
+    128.0/1            10.33.0.2          UGSc               utun22
+    128.0/1            192.168.1.1        UGScI                 en0
+    10.99.0.5          10.99.0.5          UH                  utun9
+    172.64.155.209     192.168.1.1        UGHS                  en0
+    192.168.1          link#14            UCS                   en0      !
+    198.51.100.7/32    10.99.0.5          UGSc                utun9
+    """
+
+    private func address(_ text: String) -> UInt32 { IPv4Network.parseAddress(text)! }
+
+    func testParseDestinationForms() {
+        XCTAssertEqual(SystemRouteTable.parseDestination("default")?.description, "0.0.0.0/0")
+        XCTAssertEqual(SystemRouteTable.parseDestination("0/1")?.description, "0.0.0.0/1")
+        XCTAssertEqual(SystemRouteTable.parseDestination("128.0/1")?.description, "128.0.0.0/1")
+        XCTAssertEqual(SystemRouteTable.parseDestination("10.197/19")?.description, "10.197.0.0/19")
+        XCTAssertEqual(SystemRouteTable.parseDestination("192.168.1")?.description, "192.168.1.0/24")
+        XCTAssertEqual(SystemRouteTable.parseDestination("169.254")?.description, "169.254.0.0/16")
+        XCTAssertEqual(SystemRouteTable.parseDestination("198.51.100.7/32")?.description, "198.51.100.7/32")
+        XCTAssertNil(SystemRouteTable.parseDestination("fe80::/64"))
+        XCTAssertNil(SystemRouteTable.parseDestination("Destination"))
+    }
+
+    func testParseSkipsHostAndScopedRoutes() {
+        let routes = SystemRouteTable.parse(sample)
+        XCTAssertEqual(routes.count, 6)
+        XCTAssertFalse(routes.contains { $0.network.prefixLength == 32 && $0.interface == "en0" })
+        XCTAssertEqual(routes.filter { $0.network.description == "0.0.0.0/1" }.map(\.interface), ["utun22"])
+    }
+
+    func testAddressCoveredByTunnelGoesThroughOtherVPN() {
+        let routes = SystemRouteTable.parse(sample)
+        let decision = SystemRouteTable.decide(address: address("104.18.32.47"), routes: routes, tunnelInterface: "utun9")
+        XCTAssertEqual(decision, .via(SystemRoute(network: IPv4Network(address: 0, prefixLength: 1)!, gateway: "10.33.0.2", interface: "utun22")))
+    }
+
+    func testAddressOutsideTunnelNeedsNoRoute() {
+        let routes = SystemRouteTable.parse(sample)
+        XCTAssertEqual(SystemRouteTable.decide(address: address("172.64.155.209"), routes: routes, tunnelInterface: "utun9"), .notNeeded)
+    }
+
+    func testWithoutOtherVPNFallsBackToDefault() {
+        let routes = SystemRouteTable.parse(sample).filter { $0.interface != "utun22" }
+        guard case .via(let route) = SystemRouteTable.decide(address: address("198.51.100.7"), routes: routes, tunnelInterface: "utun9") else {
+            return XCTFail("expected a path")
+        }
+        XCTAssertEqual(route.interface, "en0")
+        XCTAssertEqual(route.gatewayAddress, "192.168.1.1")
+    }
+
+    func testNoPathWhenOnlyTunnelCoversAddress() {
+        let routes = SystemRouteTable.parse(sample).filter { $0.interface == "utun9" }
+        XCTAssertEqual(SystemRouteTable.decide(address: address("198.51.100.7"), routes: routes, tunnelInterface: "utun9"), .noPath)
+    }
+}

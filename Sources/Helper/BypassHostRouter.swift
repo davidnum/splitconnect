@@ -11,7 +11,15 @@ final class BypassHostRouter {
         let text: String
     }
 
+    private struct RouteLookup {
+        let destination: String?
+        let gateway: String?
+        let interface: String?
+        let wasCloned: Bool
+    }
+
     private static let routeTool = "/sbin/route"
+    private static let netstatTool = "/usr/sbin/netstat"
 
     private var tunnelInterface: String
     private var vpnGateway: String
@@ -40,20 +48,36 @@ final class BypassHostRouter {
             installed.remove(address)
         }
 
-        let path = underlyingPath()
+        let routes = systemRoutes()
         return wanted.map { address in
+            guard let value = IPv4Network.parseAddress(address) else {
+                return BypassHostRoute(address: address, active: false, error: "invalid address")
+            }
+            let path: Path
+            switch SystemRouteTable.decide(address: value, routes: routes, tunnelInterface: tunnelInterface) {
+            case .notNeeded:
+                if installed.contains(address) {
+                    deleteRoute(address)
+                    installed.remove(address)
+                }
+                return BypassHostRoute(address: address, active: true, error: nil)
+            case .via(let route):
+                path = Path(gateway: route.gatewayAddress, interface: route.interface)
+            case .noPath:
+                guard let fallback = vpnGatewayPath() else {
+                    return BypassHostRoute(address: address, active: false, error: "underlying route not found")
+                }
+                path = fallback
+            }
             if installed.contains(address) {
                 let current = lookup(address)
-                if let path, current.destination == address, Self.matches(current, path) {
+                if current.destination == address, Self.matches(current, path) {
                     return BypassHostRoute(address: address, active: true, error: nil)
                 }
                 if current.destination == address {
                     deleteRoute(address)
                 }
                 installed.remove(address)
-            }
-            guard let path else {
-                return BypassHostRoute(address: address, active: false, error: "underlying route not found")
             }
             if let error = install(address, path: path) {
                 return BypassHostRoute(address: address, active: false, error: error)
@@ -90,7 +114,7 @@ final class BypassHostRouter {
         guard IPv4Network.parseAddress(address) != nil else { return "invalid address" }
         let current = lookup(address)
         if current.destination == address {
-            if current.interface == tunnelInterface {
+            if current.interface == tunnelInterface || current.wasCloned {
                 deleteRoute(address)
             } else if Self.matches(current, path) {
                 return nil
@@ -102,8 +126,6 @@ final class BypassHostRouter {
         guard !target.isEmpty else { return "underlying route not found" }
         let added = run(["-n", "add", "-host", address] + target)
         if added.status == 0 { return nil }
-        let changed = run(["-n", "change", "-host", address] + target)
-        if changed.status == 0 { return nil }
         let reason = Self.shortReason(added.text)
         log("Could not add bypass route for \(address): \(reason)")
         return reason
@@ -117,10 +139,15 @@ final class BypassHostRouter {
         }
     }
 
-    private func underlyingPath() -> Path? {
-        if let path = path(to: "default") { return path }
+    private func vpnGatewayPath() -> Path? {
         guard IPv4Network.parseAddress(vpnGateway) != nil else { return nil }
         return path(to: vpnGateway)
+    }
+
+    private func systemRoutes() -> [SystemRoute] {
+        let output = execute(Self.netstatTool, ["-rn", "-f", "inet"])
+        guard output.status == 0 else { return [] }
+        return SystemRouteTable.parse(output.text)
     }
 
     private func path(to destination: String) -> Path? {
@@ -130,12 +157,17 @@ final class BypassHostRouter {
         return Path(gateway: gateway, interface: interface)
     }
 
-    private func lookup(_ address: String) -> (destination: String?, gateway: String?, interface: String?) {
+    private func lookup(_ address: String) -> RouteLookup {
         let info = fields(run(["-n", "get", address]))
-        return (info["destination"], info["gateway"], info["interface"])
+        return RouteLookup(
+            destination: info["destination"],
+            gateway: info["gateway"],
+            interface: info["interface"],
+            wasCloned: info["flags"]?.contains("WASCLONED") ?? false
+        )
     }
 
-    private static func matches(_ route: (destination: String?, gateway: String?, interface: String?), _ path: Path) -> Bool {
+    private static func matches(_ route: RouteLookup, _ path: Path) -> Bool {
         guard route.interface != nil, route.interface == path.interface else { return false }
         if let gateway = path.gateway { return route.gateway == gateway }
         return true
@@ -165,8 +197,12 @@ final class BypassHostRouter {
     }
 
     private func run(_ arguments: [String]) -> Output {
+        execute(Self.routeTool, arguments)
+    }
+
+    private func execute(_ tool: String, _ arguments: [String]) -> Output {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: Self.routeTool)
+        process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
